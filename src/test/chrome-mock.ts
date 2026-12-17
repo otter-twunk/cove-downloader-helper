@@ -127,6 +127,11 @@ export function installChromeMock() {
       getRegisteredContentScripts: vi.fn(async () => []),
     },
     contextMenus: { removeAll: vi.fn((cb?: () => void) => cb?.()), create: vi.fn(), onClicked: createEvent() },
+    cookies: {
+      getAll: vi.fn(async () => []),
+      getAllCookieStores: vi.fn(async () => []),
+      getPartitionKey: vi.fn(async () => ({ partitionKey: {} })),
+    },
     downloads: { download: vi.fn(async () => 1), onChanged: createEvent() },
     alarms: { create: vi.fn(async () => undefined), clear: vi.fn(async () => true), onAlarm: createEvent() },
   };

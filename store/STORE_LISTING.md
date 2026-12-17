@@ -105,6 +105,7 @@ https://github.com/binarygeek119/cove-downloader-helper/blob/master/PRIVACY.md
 | `sidePanel`                                        | Open the extension's panel beside the page. See the paste block below.                                                                                                                                                         |
 | `downloads`                                        | Save the pool as a local text file. See the paste block below.                                                                                                                                                                 |
 | `alarms`                                           | Resume tracking of downloads the user started if Chrome suspends the service worker mid-download, so the toolbar badge stays correct. No alarm runs while nothing is downloading.                                              |
+| `cookies` (optional)                               | Read allowlisted functional/consent cookies for the active supported site's exact HTTPS origin only when the user explicitly clicks "Share this site's session with Cove" in the Download panel. See the paste block below.    |
 | Host access `http://*/*`, `https://*/*` (optional) | Call the user-configured Cove origin (any host/port they choose, including LAN/localhost); show buttons on sites when enabled; read the page the user sends. Requested at runtime, not granted until the user approves.        |
 
 **sidePanel** — Developer Dashboard → Privacy practices → Permission justification:
@@ -119,10 +120,16 @@ Opens this extension's own panel in Chrome's side panel beside the page the user
 Used only to save a local text file of URLs the user already collected in this extension's Pool tab. When the user clicks the .txt button in the Pool tab, the extension writes those URLs (one per line) to a file named cove-pool-<date>.txt through Chrome's Save As dialog. The user picks the location. This permission is not used to download media, crawl the web, or save files in the background.
 ```
 
+**cookies (optional)** — Developer Dashboard → Privacy practices → Permission justification:
+
+```text
+Declared in optional_permissions and not requested on install. Requested only when the user explicitly clicks "Share this site's session with Cove" in the side panel on a supported non-incognito HTTPS site. Requests permission strictly for that active tab's exact origin, isolates cookies by storeId and partitionKey, filters them through a case-sensitive functional/session/consent allowlist, captures the active tab's User-Agent, rechecks the tab origin before sending, and sends them over HTTPS (or loopback HTTP for local Cove) with redirects disallowed to the user's configured Cove server (BatchDownloader v2 session vault). Never reads all browser cookies, never reads cookies for localhost/private IPs or the Cove origin itself, and never stores cookies locally.
+```
+
 ### Data disclosure
 
 - Certify: no sale of user data; not used for creditworthiness / lending.
-- Collected / transmitted: Web history is **not** collected broadly. Only URLs the user explicitly sends, plus settings they enter, go to **their** Cove server. Pooled pages (URL, title, favicon, preview image) stay on the device until sent or cleared.
+- Collected / transmitted: Web history is **not** collected broadly. Only URLs the user explicitly sends, plus settings they enter, go to **their** Cove server. Scoped site session cookies (case-sensitive functional/consent allowlist only) and the active tab's User-Agent are read on demand and sent only to **their** Cove server on an explicit **Share this site's session with Cove** click. Pooled pages (URL, title, favicon, preview image) stay on the device until sent or cleared.
 - Personally identifiable information: optional API token stored in Chrome sync storage; not sent to the developer.
 
 ## Distribution
@@ -140,4 +147,4 @@ Used only to save a local text file of URLs the user already collected in this e
 - [ ] Store secrets added if GitHub Actions should publish later versions
 - [ ] Privacy policy URL opens publicly
 - [ ] Store icon and at least one 1280×800 screenshot of the 2.0 panel uploaded
-- [ ] Permission justifications pasted into Privacy practices, including `sidePanel`, `downloads`, and `alarms`
+- [ ] Permission justifications pasted into Privacy practices, including `sidePanel`, `downloads`, `alarms`, and `cookies` (optional)

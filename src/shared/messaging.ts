@@ -2,6 +2,7 @@
  * Typed request/response contract between the panel or content scripts and the service worker,
  * plus the events the service worker broadcasts to open panels.
  */
+import type { SiteSessionStatusV2 } from "./cove/types";
 import type { LayoutTarget } from "./layouts/types";
 import type {
   ContentSettings,
@@ -44,6 +45,13 @@ export interface MessageMap {
   "permission:check": { request: Record<string, never>; response: { granted: boolean } };
   "tracked-jobs:list": { request: Record<string, never>; response: { jobs: TrackedJob[] } };
   "panel:open": { request: { tab?: PanelTab; windowId?: number }; response: { opened: boolean } };
+  "session:push": { request: { tabId: number }; response: SiteSessionStatusV2 };
+  "session:status": {
+    request: { siteKey: string };
+    response: { supported: boolean; status: SiteSessionStatusV2 | null; storeState?: string };
+  };
+  "session:test": { request: { siteKey: string }; response: SiteSessionStatusV2 };
+  "session:clear": { request: { siteKey: string }; response: { cleared: boolean } };
 }
 
 export type MessageType = keyof MessageMap;

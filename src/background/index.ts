@@ -10,6 +10,7 @@ import { layoutTargetsFor } from "./layouts";
 import { ensureContextMenus, MENU } from "./menus";
 import { collectPageVideos } from "./page-videos";
 import { enablePanel, openPanel } from "./panel";
+import { clearSiteSession, getSiteSessionStatus, pushActiveTabSession, testSiteSession } from "./session-export";
 import { createPipeline, POOLABLE_SOURCES, QUICK_SOURCES, type SendInput } from "./pipeline";
 import { addToPool, clearPool, describeTab, exportPoolAsText, getPool, removeFromPool } from "./pool";
 import { settingsCache } from "./settings-cache";
@@ -172,6 +173,10 @@ serveRequests({
     openPanel(windowId ?? sender.tab?.windowId, { tab: (tab ?? "queue") as PanelTab });
     return { opened: true };
   },
+  "session:push": ({ tabId }, sender) => pushActiveTabSession(tabId, sender),
+  "session:status": ({ siteKey }, sender) => getSiteSessionStatus(siteKey, sender),
+  "session:test": ({ siteKey }, sender) => testSiteSession(siteKey, sender),
+  "session:clear": ({ siteKey }, sender) => clearSiteSession(siteKey, sender),
 });
 
 function stripEmpty<T extends Record<string, unknown>>(value: T): Partial<T> {

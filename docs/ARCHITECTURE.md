@@ -38,6 +38,7 @@ Chrome lets an extension call `chrome.sidePanel.open` and `chrome.permissions.re
 
 - `settingsCache` keeps settings in memory so click handlers can decide synchronously whether to open the panel. The handler calls `openPanel` **before** awaiting the pipeline.
 - `openPanel` writes a `PanelIntent` to session storage and also broadcasts an event. A panel that is already open reacts to the event; one that is still loading reads the intent on start. Both paths exist on purpose.
+- **Share this site's session with Cove** in `DownloadView` requests optional `cookies` + the active tab's exact origin pattern (`exactOriginPatternForUrl`) synchronously inside the click handler before sending `session:push` (`{ tabId }`) to the service worker.
 
 Messages from a content script click carry the gesture into the worker, which is why the in-page buttons can open the panel.
 
@@ -80,7 +81,35 @@ Two mechanisms, and the first should be preferred:
 
 - Settings come from `useSettings` and update live through `storage.onChanged`.
 - Jobs come from `useJobs`: a SignalR connection to `/hubs/jobs` (the same hub the Cove UI uses) with polling as a fallback, and a slow poll as a safety net while live.
-- Reads (status, match, jobs) go straight to Cove from the panel. Writes (send, pool) go through the worker so the pipeline's protections apply.
+- Reads (status, match, jobs) go straight to Cove from the panel. Writes (send, pool, `session:push`, `session:test`, `session:clear`) and session status checks (`session:status`) go through the worker so the pipeline's protections, trusted-UI checks, transport rules, and scoped cookie filtering apply.
+
+## Scoped session push
+
+`src/shared/session-profiles.ts` and `src/background/session-export.ts` implement Protocol v2 least-privilege session sharing for the eight `SitePolicyRegistry` sites (`boyfriend.tv`, `thisvid.com`, `x.com`, `justthegays.tv`, `justthegays.com`, `gay0day.com`, `gayfappy.com`, `gayporntube.com`):
+
+```mermaid
+sequenceDiagram
+  participant User
+  participant Panel as DownloadView (Panel)
+  participant SW as Service Worker (session-export.ts)
+  participant Cove as Cove BatchDownloader (/sessions/v2)
+
+  User->>Panel: Click Share this site's session with Cove
+  Panel->>Panel: chrome.permissions.request(cookies + exactOriginPattern)
+  Panel->>SW: request("session:push", { tabId })
+  SW->>SW: assertTrustedExtensionUi + incognito block + permissions.contains
+  SW->>SW: assertCredentialTransport (HTTPS for remote Cove)
+  SW->>Cove: GET /api/ext/batch-downloader/access/capabilities
+  SW->>SW: storeId + partitionKey cookie filter + active-tab UA + origin recheck
+  SW->>Cove: POST /api/ext/batch-downloader/sessions/v2
+  Cove-->>Panel: 200 OK (SiteSessionStatusV2)
+```
+
+Key Protocol v2 invariants:
+
+- **Trusted UI & transport:** `assertTrustedExtensionUi` accepts only `panel.html` and `options.html` from this extension (never content scripts); `assertCredentialTransport` allows `http:` only for loopback (`localhost`, `127.0.0.1`, `[::1]`) and requires `https:` for remote Cove servers; `CoveClient` sets `redirect: "error"` and a 15 s `AbortSignal` timeout.
+- **Isolation & allowlists:** Cookie names use case-sensitive `SitePolicyRegistry` exact names/prefixes plus tracker denylists, isolated per active root domain (aliases such as `x.com` vs `twitter.com` stay separate), active tab `storeId`, and `partitionKey`. Duplicate cookie names on distinct paths are preserved.
+- **Post-capture recheck & controls:** The active tab's origin is rechecked after cookie/UA capture before sending. Cookies are never written to `chrome.storage`. `DownloadView` displays redacted status (`usableUnpartitionedCookieCount`, `browserOnlyCookieCount`, verification/barrier state, capture/retention timestamps) and exposes **Test session** (`POST /sessions/v2/{siteKey}/test`) and **Clear** (`DELETE /sessions/v2/{siteKey}`).
 
 ## Build
 

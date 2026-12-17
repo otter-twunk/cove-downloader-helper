@@ -1,4 +1,4 @@
-import { Download, Globe, ListPlus, RefreshCw, X } from "lucide-react";
+import { Download, Globe, KeyRound, ListPlus, RefreshCw, ShieldCheck, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CoveClient } from "@/shared/cove/client";
 import { describeCoveError } from "@/shared/cove/client";
@@ -11,8 +11,10 @@ import {
 } from "@/shared/cove/match";
 import { request } from "@/shared/messaging";
 import type { EromeSelectorState, PageVideo, SendItem } from "@/shared/models";
+import type { SiteSessionStatusV2 } from "@/shared/cove/types";
 import { describeOutcome } from "@/shared/outcome";
 import type { Settings } from "@/shared/settings";
+import { exactOriginPatternForUrl, matchSessionSiteProfile } from "@/shared/session-profiles";
 import { isHttpUrl, parseHttpUrl } from "@/shared/url";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
@@ -31,6 +33,79 @@ const ENTITY_LABELS: Record<EntityPreference, string> = {
   Image: "Image",
   Text: "Text",
 };
+
+function formatTimestamp(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+function describeSessionError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  switch (raw) {
+    case "COOKIE_PERMISSION_DENIED":
+    case "COOKIE_PERMISSION_REQUIRED":
+      return "Cookie access for this site's origin was not granted.";
+    case "SERVER_SESSION_PUSH_UNAVAILABLE":
+      return "This Cove server does not support Protocol v2 session sharing. Update BatchDownloader.";
+    case "INCOGNITO_SESSION_EXPORT_DISABLED":
+      return "Session sharing is disabled for incognito tabs.";
+    case "REMOTE_SESSION_PUSH_REQUIRES_HTTPS":
+      return "Remote Cove servers require HTTPS before sharing session cookies.";
+    case "INVALID_COVE_BASE_URL":
+      return "Check the Cove URL in Settings before sharing a session.";
+    case "NO_USABLE_SITE_COOKIES":
+      return "No usable functional or consent cookies were found on this site. Sign in or complete any browser check first.";
+    case "TAB_CHANGED_DURING_CAPTURE":
+      return "The active tab navigated away during capture. Try again on the site.";
+    case "INVALID_BROWSER_USER_AGENT":
+      return "Could not read a valid User-Agent from the active tab.";
+    case "PAYLOAD_TOO_LARGE":
+    case "COOKIE_PAYLOAD_TOO_LARGE":
+      return "Captured cookies exceed the size limit.";
+    case "SESSION_NOT_FOUND":
+      return "No shared session is stored on Cove for this site.";
+    case "AUTHENTICATION_REQUIRED":
+    case "CSRF_ORIGIN_REJECTED":
+      return "Cove rejected the request authorization. Check the API token in Settings.";
+    case "NO_SUPPORTED_TAB":
+    case "UNSUPPORTED_SITE":
+      return "Open a supported HTTPS site in the active tab to share its session.";
+    default:
+      return "Session request failed. Check Cove connection and try again.";
+  }
+}
+
+function formatSessionState(status: SiteSessionStatusV2): string {
+  switch (status.barrierState) {
+    case "RATE_LIMITED":
+      return status.barrierRetryAt ? `Waiting until ${formatTimestamp(status.barrierRetryAt)}` : "Rate limited";
+    case "CHALLENGE_REQUIRED":
+      return "Browser check required";
+    case "LOGIN_REQUIRED":
+      return "Sign-in required";
+    case "AGE_CONFIRMATION_REQUIRED":
+      return "Age confirmation required";
+    default:
+      break;
+  }
+  if (status.verificationState === "VALIDATED") return "Validated";
+  if (status.verificationState === "REQUIRES_USER") return "Action required";
+  return "Unverified";
+}
+
+function nextSessionAction(status: SiteSessionStatusV2): string | null {
+  if (status.barrierState === "RATE_LIMITED") {
+    return "Wait for the rate-limit cooldown to expire before testing.";
+  }
+  if (status.requiresUserAction) {
+    return "Open the site in your browser, complete the check or sign in, then share again.";
+  }
+  if (status.verificationState === "UNVERIFIED") {
+    return "Run Test session for one controlled check, or retry your download.";
+  }
+  return null;
+}
 
 interface Status {
   tone: StatusTone;
@@ -93,8 +168,23 @@ export function DownloadView({
         : undefined;
 
   const [sending, setSending] = useState(false);
+  const [pushingSession, setPushingSession] = useState(false);
+  const [testingSession, setTestingSession] = useState(false);
+  const [clearingSession, setClearingSession] = useState(false);
+  const [sessionState, setSessionState] = useState<{
+    key: string;
+    supported: boolean;
+    status: SiteSessionStatusV2 | null;
+  } | null>(null);
   const [status, setStatus] = useState<(Status & { key: string; queued?: boolean }) | null>(null);
   const visibleStatus = status?.key === url ? status : null;
+  const sessionProfile = matchSessionSiteProfile(url, settings.coveUrl);
+  const originPattern = exactOriginPatternForUrl(url);
+  const sessionKey = sessionProfile ? `${settings.coveUrl}\n${sessionProfile.siteKey}` : "";
+  const currentSessionState = sessionState?.key === sessionKey ? sessionState : null;
+  const canCaptureTab =
+    activeTab !== null && originPattern !== null && exactOriginPatternForUrl(activeTab.url) === originPattern;
+  const configuredOrigin = parseHttpUrl(settings.coveUrl)?.origin ?? settings.coveUrl;
   const matchGeneration = useRef(0);
 
   const runMatch = useCallback(() => {
@@ -124,6 +214,24 @@ export function DownloadView({
     const timer = setTimeout(runMatch, 250);
     return () => clearTimeout(timer);
   }, [url, runMatch]);
+
+  useEffect(() => {
+    if (!sessionProfile || connection.phase !== "online") return;
+    let cancelled = false;
+    const targetKey = `${settings.coveUrl}\n${sessionProfile.siteKey}`;
+    void request("session:status", { siteKey: sessionProfile.siteKey })
+      .then((res) => {
+        if (!cancelled) {
+          setSessionState({ key: targetKey, supported: res.supported, status: res.status });
+        }
+      })
+      .catch(() => {
+        // Keep current view state if status check cannot complete.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionProfile, connection.phase, settings.coveUrl]);
 
   const send = async () => {
     if (!candidate) return;
@@ -169,6 +277,83 @@ export function DownloadView({
       );
     } catch (error) {
       setStatus({ key: url, tone: "error", text: error instanceof Error ? error.message : String(error) });
+    }
+  };
+
+  const pushSession = () => {
+    if (!sessionProfile || !originPattern || !canCaptureTab || !activeTab || pushingSession) return;
+    setPushingSession(true);
+    // Request optional "cookies" + single-site exact origin pattern synchronously inside the click gesture.
+    const permissionRequest =
+      typeof chrome !== "undefined" && chrome.permissions?.request
+        ? chrome.permissions.request({
+            permissions: ["cookies"],
+            origins: [originPattern],
+          })
+        : Promise.resolve(true);
+
+    void permissionRequest
+      .then((granted) => {
+        if (!granted) {
+          setStatus({
+            key: url,
+            tone: "warn",
+            text: describeSessionError(new Error("COOKIE_PERMISSION_DENIED")),
+          });
+          return null;
+        }
+        return request("session:push", { tabId: activeTab.id });
+      })
+      .then((res) => {
+        if (!res) return;
+        setSessionState({ key: sessionKey, supported: true, status: res });
+        setStatus({
+          key: url,
+          tone: "ok",
+          text: `Shared ${res.usableUnpartitionedCookieCount} usable cookie(s) and ${res.browserOnlyCookieCount} browser-only cookie(s) for ${res.siteKey} (rev ${res.revision}).`,
+        });
+      })
+      .catch((error: unknown) => {
+        setStatus({ key: url, tone: "error", text: describeSessionError(error) });
+      })
+      .finally(() => {
+        setPushingSession(false);
+      });
+  };
+
+  const testSession = async () => {
+    if (!sessionProfile || testingSession) return;
+    setTestingSession(true);
+    try {
+      const updated = await request("session:test", { siteKey: sessionProfile.siteKey });
+      setSessionState({ key: sessionKey, supported: true, status: updated });
+      setStatus({
+        key: url,
+        tone: updated.verificationState === "VALIDATED" ? "ok" : "warn",
+        text: `Session check for ${updated.siteKey}: ${formatSessionState(updated)}.`,
+      });
+    } catch (error) {
+      setStatus({ key: url, tone: "error", text: describeSessionError(error) });
+    } finally {
+      setTestingSession(false);
+    }
+  };
+
+  const clearSession = async () => {
+    if (!sessionProfile || clearingSession) return;
+    setClearingSession(true);
+    try {
+      await request("session:clear", { siteKey: sessionProfile.siteKey });
+      setSessionState({ key: sessionKey, supported: true, status: null });
+      setStatus({
+        key: url,
+        tone: "info",
+        text: `Cleared shared session for ${sessionProfile.siteKey}.`,
+      });
+    } catch (error) {
+      setStatus({ key: url, tone: "error", text: describeSessionError(error) });
+    } finally {
+      setClearingSession(false);
     }
   };
 
@@ -332,6 +517,78 @@ export function DownloadView({
             Pool
           </Button>
         </div>
+        {sessionProfile && !offline && (
+          <div className="space-y-2 border-t border-border/50 pt-2">
+            <p className="text-[11px] leading-relaxed text-muted">
+              Sends selected functional cookies and browser User-Agent to {configuredOrigin}. Cove can use this session
+              to access content your account is allowed to access. It does not complete age verification or grant extra
+              access.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<KeyRound className="size-3.5" aria-hidden />}
+                disabled={!canCaptureTab || !originPattern || currentSessionState?.supported === false}
+                loading={pushingSession}
+                onClick={pushSession}
+              >
+                Share this site&apos;s session with Cove
+              </Button>
+              {currentSessionState?.status && (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<ShieldCheck className="size-3.5" aria-hidden />}
+                    disabled={!currentSessionState.status.canProbe || clearingSession}
+                    loading={testingSession}
+                    onClick={() => void testSession()}
+                  >
+                    Test session
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    icon={<Trash2 className="size-3.5" aria-hidden />}
+                    disabled={testingSession}
+                    loading={clearingSession}
+                    onClick={() => void clearSession()}
+                  >
+                    Clear
+                  </Button>
+                </>
+              )}
+            </div>
+            {!canCaptureTab && (
+              <p className="text-[11px] text-muted">Open this site in the active tab to share its live session.</p>
+            )}
+            {currentSessionState?.supported === false && (
+              <StatusLine tone="warn">
+                This Cove server does not advertise Protocol v2 session push. Update BatchDownloader to share sessions.
+              </StatusLine>
+            )}
+            {currentSessionState?.status && (
+              <div className="space-y-1 rounded-lg border border-border/60 bg-background/40 px-2.5 py-2 text-[11px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-foreground">
+                    {sessionProfile.label}: {formatSessionState(currentSessionState.status)}
+                  </span>
+                  <span className="text-muted">rev {currentSessionState.status.revision}</span>
+                </div>
+                <p className="text-muted">
+                  {currentSessionState.status.usableUnpartitionedCookieCount} usable ·{" "}
+                  {currentSessionState.status.browserOnlyCookieCount} browser-only · Captured{" "}
+                  {formatTimestamp(currentSessionState.status.capturedAt)} · Retained until{" "}
+                  {formatTimestamp(currentSessionState.status.retainUntil)}
+                </p>
+                {nextSessionAction(currentSessionState.status) && (
+                  <p className="text-foreground">{nextSessionAction(currentSessionState.status)}</p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </Card>
 
       {showVideos && (
