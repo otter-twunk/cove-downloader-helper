@@ -133,6 +133,71 @@ export interface RedactedSiteSession {
   barrierRetryAt?: string | null;
 }
 
+export interface AccessCapabilities {
+  protocolVersion: number;
+  sessionPush: boolean;
+  encryptedPersistence: boolean;
+  structuredCookies: boolean;
+  partitionedCookies: string;
+  sessionHeadersByExactUri: boolean;
+  supportedSiteKeys: string[];
+  resolverBackends: string[];
+  browserWorker: boolean;
+  storeState?: string;
+}
+
+export interface CookiePartitionV2 {
+  topLevelSite: string;
+  hasCrossSiteAncestor?: boolean;
+}
+
+export interface IncomingSiteCookieV2 {
+  name: string;
+  value: string;
+  domain: string;
+  path: string;
+  hostOnly: boolean;
+  secure: boolean;
+  httpOnly: boolean;
+  expiresAt: number | null;
+  partition?: CookiePartitionV2 | null;
+}
+
+export interface PushSiteSessionV2Request {
+  protocolVersion: 2;
+  siteKey: string;
+  capturedOrigin?: string;
+  userAgent?: string;
+  cookies: IncomingSiteCookieV2[];
+}
+
+export type VerificationStateV2 = "UNVERIFIED" | "VALIDATED" | "REQUIRES_USER" | (string & {});
+
+export interface SiteSessionStatusV2 {
+  siteKey: string;
+  sessionId: string;
+  revision: number;
+  capturedAt: string;
+  retainUntil: string;
+  usableUnpartitionedCookieCount: number;
+  browserOnlyCookieCount: number;
+  cookieNames: string[];
+  verificationState: VerificationStateV2;
+  lastValidatedAt?: string | null;
+  nextCookieExpiry?: string | null;
+  barrierState: string;
+  barrierMessage?: string | null;
+  barrierRetryAt?: string | null;
+  canProbe: boolean;
+  requiresUserAction: boolean;
+  storeState: string;
+}
+
+export interface SiteSessionListV2Response {
+  storeState: string;
+  sessions: SiteSessionStatusV2[];
+}
+
 export function isActiveJob(job: Pick<JobInfo, "status">): boolean {
   return job.status === "pending" || job.status === "running";
 }

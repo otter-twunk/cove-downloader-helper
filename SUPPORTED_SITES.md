@@ -102,7 +102,7 @@ Turn on **Site-styled download buttons**. A watch page gets an icon-only button 
 
 ## Session push sites
 
-When the active tab is on one of these HTTPS sites, the Download panel offers **Push \<Site\> session** to share allowlisted functional/consent cookies and the browser `User-Agent` with Cove's `BatchDownloader` session vault (`optional_permissions: ["cookies"]`, explicit click only):
+When the active tab is on one of these HTTPS sites (non-incognito), the Download panel offers **Share this site's session with Cove** (Protocol v2) to share case-sensitive allowlisted functional/consent cookies (isolated by `storeId` and `partitionKey`) and the active tab's `User-Agent` with Cove's `BatchDownloader` session vault (`optional_permissions: ["cookies"]`, exact active-origin permission, explicit click only), along with **Test session** and **Clear** controls:
 
 | Site            | `siteKey`         | Hosts                             |
 | --------------- | ----------------- | --------------------------------- |

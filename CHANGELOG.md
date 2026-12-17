@@ -4,7 +4,7 @@
 
 ### New
 
-- Optional **Push \<Site\> session** action in the Download panel (`optional_permissions: ["cookies"]`) for 8 supported HTTPS sites (`boyfriend.tv`, `thisvid.com`, `x.com`, `justthegays.tv`, `justthegays.com`, `gay0day.com`, `gayfappy.com`, `gayporntube.com`), sending only allowlisted functional/consent cookies and browser `User-Agent` to Cove's `BatchDownloader` session vault on explicit click.
+- Optional **Share this site's session with Cove** Protocol v2 workflow in the Download panel (`optional_permissions: ["cookies"]`) for the 8 supported HTTPS sites (`boyfriend.tv`, `thisvid.com`, `x.com`, `justthegays.tv`, `justthegays.com`, `gay0day.com`, `gayfappy.com`, `gayporntube.com`): checks `/api/ext/batch-downloader/access/capabilities`, enforces trusted extension UI, HTTPS remote transport, incognito exclusion, exact single-origin permissions, `storeId` + `partitionKey` cookie isolation, case-sensitive `SitePolicyRegistry` cookie allowlists, active-tab `User-Agent` capture, post-capture origin recheck, `redirect: "error"` + 15 s timeout, and redacted v2 status with **Test session** and **Clear** controls.
 
 ## 2.0.0
 
