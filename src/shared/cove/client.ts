@@ -5,6 +5,8 @@ import type {
   DownloaderMatch,
   DownloaderStartRequest,
   JobInfo,
+  RedactedSiteSession,
+  SessionPushRequest,
   SystemStatus,
 } from "./types";
 
@@ -64,6 +66,8 @@ export interface CoveClient {
   listJobHistory(): Promise<JobInfo[]>;
   getJob(id: string): Promise<JobInfo>;
   cancelJob(id: string): Promise<void>;
+  pushSession(request: SessionPushRequest): Promise<RedactedSiteSession>;
+  listSessions(): Promise<RedactedSiteSession[]>;
 }
 
 export function createCoveClient(connection: CoveConnection, fetchImpl: FetchLike = fetch): CoveClient {
@@ -114,6 +118,12 @@ export function createCoveClient(connection: CoveConnection, fetchImpl: FetchLik
     getJob: (id) => call(`/jobs/${encodeURIComponent(id)}`),
     cancelJob: async (id) => {
       await call(`/jobs/${encodeURIComponent(id)}`, { method: "DELETE" });
+    },
+    pushSession: (request) =>
+      call<RedactedSiteSession>("/ext/batch-downloader/sessions", { method: "POST", json: request }),
+    listSessions: async () => {
+      const res = await call<{ sessions?: RedactedSiteSession[] }>("/ext/batch-downloader/sessions");
+      return asList<RedactedSiteSession>(res?.sessions);
     },
   };
 }

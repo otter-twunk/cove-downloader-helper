@@ -99,3 +99,18 @@ Turn on **Site-styled download buttons**. A watch page gets an icon-only button 
 | Page  | Path     | Button          | Sends |
 | ----- | -------- | --------------- | ----- |
 | Watch | `/watch` | Icon after Flag | Video |
+
+## Session push sites
+
+When the active tab is on one of these HTTPS sites, the Download panel offers **Push \<Site\> session** to share allowlisted functional/consent cookies and the browser `User-Agent` with Cove's `BatchDownloader` session vault (`optional_permissions: ["cookies"]`, explicit click only):
+
+| Site            | `siteKey`         | Hosts                             |
+| --------------- | ----------------- | --------------------------------- |
+| BoyfriendTV     | `boyfriend.tv`    | `boyfriend.tv`, `boyfriendtv.com` |
+| ThisVid         | `thisvid.com`     | `thisvid.com`                     |
+| X / Twitter     | `x.com`           | `x.com`, `twitter.com`            |
+| JustTheGays.tv  | `justthegays.tv`  | `justthegays.tv`                  |
+| JustTheGays.com | `justthegays.com` | `justthegays.com`                 |
+| Gay0Day         | `gay0day.com`     | `gay0day.com`                     |
+| GayFappy        | `gayfappy.com`    | `gayfappy.com`                    |
+| GayPornTube     | `gayporntube.com` | `gayporntube.com`                 |

@@ -34,6 +34,15 @@ function fakeClient(overrides: Partial<CoveClient> = {}): CoveClient {
     listJobHistory: vi.fn(async () => []),
     getJob: vi.fn(async () => ({}) as JobInfo),
     cancelJob: vi.fn(async () => undefined),
+    pushSession: vi.fn(async () => ({
+      siteKey: "x.com",
+      cookieNames: [],
+      cookieCount: 0,
+      capturedAt: new Date().toISOString(),
+      isExpired: false,
+      barrierState: "READY",
+    })),
+    listSessions: vi.fn(async () => []),
     ...overrides,
   };
 }

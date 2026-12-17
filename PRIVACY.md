@@ -1,6 +1,6 @@
 # Privacy Policy — Cove Downloader Helper
 
-**Last updated:** 2026-10-12
+**Last updated:** 2026-12-18
 
 **Extension:** Cove Downloader Helper
 **Audience:** Adults 18+ only
@@ -28,6 +28,7 @@ It processes the following information **on your device** and, when you choose t
 | Ids and URLs of downloads you started                                             | Chrome session storage, cleared when the browser exits                                         | To show the badge, to stop a second click from downloading the same URL twice                                                                                             |
 | Ids of finished jobs you hid from the panel                                       | Chrome local storage                                                                           | So hidden history stays hidden                                                                                                                                            |
 | Job status                                                                        | Requested from your Cove server                                                                | To show progress in the panel                                                                                                                                             |
+| Scoped site session cookies & browser User-Agent (optional, explicit click only)  | Read on demand from `chrome.cookies` for the active supported site only; never stored locally  | Sent only to your configured Cove server when you click "Push <Site> session" so Cove downloaders can reuse your authenticated session                                    |
 
 The extension does not sell data, does not use data for advertising, and does not send browsing data to the developer.
 
@@ -40,6 +41,10 @@ The extension asks for optional access to `http://*/*` and `https://*/*` so it c
 3. Read the address, title, and embedded videos of the page you choose to send.
 
 You can deny site access. Settings still save, but the extension cannot reach Cove or place buttons until access is granted.
+
+### Optional cookie access
+
+`cookies` is declared under `optional_permissions` in `manifest.json` and is **not** granted on install. It is requested only on an explicit click of **Push \<Site\> session** in the Download panel, scoped strictly to the active supported site's `originPatterns` (and never to `localhost`, private IPs, or the Cove host itself), filtered through a strict per-site functional/consent cookie allowlist, never persisted in extension storage, and transmitted solely to your configured Cove server (`POST /api/ext/batch-downloader/sessions`).
 
 ## Third parties
 

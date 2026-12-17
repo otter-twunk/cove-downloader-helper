@@ -1,4 +1,4 @@
-import { Download, Globe, ListPlus, RefreshCw, X } from "lucide-react";
+import { Download, Globe, KeyRound, ListPlus, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CoveClient } from "@/shared/cove/client";
 import { describeCoveError } from "@/shared/cove/client";
@@ -13,6 +13,7 @@ import { request } from "@/shared/messaging";
 import type { EromeSelectorState, PageVideo, SendItem } from "@/shared/models";
 import { describeOutcome } from "@/shared/outcome";
 import type { Settings } from "@/shared/settings";
+import { matchSessionSiteProfile } from "@/shared/session-profiles";
 import { isHttpUrl, parseHttpUrl } from "@/shared/url";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
@@ -93,8 +94,10 @@ export function DownloadView({
         : undefined;
 
   const [sending, setSending] = useState(false);
+  const [pushingSession, setPushingSession] = useState(false);
   const [status, setStatus] = useState<(Status & { key: string; queued?: boolean }) | null>(null);
   const visibleStatus = status?.key === url ? status : null;
+  const sessionProfile = matchSessionSiteProfile(url, settings.coveUrl);
   const matchGeneration = useRef(0);
 
   const runMatch = useCallback(() => {
@@ -170,6 +173,46 @@ export function DownloadView({
     } catch (error) {
       setStatus({ key: url, tone: "error", text: error instanceof Error ? error.message : String(error) });
     }
+  };
+
+  const pushSession = () => {
+    if (!sessionProfile || pushingSession) return;
+    setPushingSession(true);
+    // Request optional "cookies" + single-site origin patterns synchronously inside the click gesture.
+    const permissionRequest =
+      typeof chrome !== "undefined" && chrome.permissions?.request
+        ? chrome.permissions.request({
+            permissions: ["cookies"],
+            origins: [...sessionProfile.originPatterns],
+          })
+        : Promise.resolve(true);
+
+    void permissionRequest
+      .then((granted) => {
+        if (!granted) {
+          setStatus({
+            key: url,
+            tone: "warn",
+            text: `Cookie access for ${sessionProfile.label} was not granted.`,
+          });
+          return null;
+        }
+        return request("session:push", { url });
+      })
+      .then((res) => {
+        if (!res) return;
+        setStatus({
+          key: url,
+          tone: "ok",
+          text: `Pushed ${res.cookieCount} wanted cookie(s) (${res.cookieNames.join(", ")}) for ${res.siteKey}.`,
+        });
+      })
+      .catch((error: unknown) => {
+        setStatus({ key: url, tone: "error", text: error instanceof Error ? error.message : String(error) });
+      })
+      .finally(() => {
+        setPushingSession(false);
+      });
   };
 
   const usePage = () => {
@@ -332,6 +375,22 @@ export function DownloadView({
             Pool
           </Button>
         </div>
+        {sessionProfile && !offline && (
+          <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/50">
+            <p className="text-[11px] text-muted">
+              Sends only functional auth/consent cookies &amp; User-Agent for {sessionProfile.siteKey}.
+            </p>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<KeyRound className="size-3.5" aria-hidden />}
+              loading={pushingSession}
+              onClick={pushSession}
+            >
+              Push {sessionProfile.label} session
+            </Button>
+          </div>
+        )}
       </Card>
 
       {showVideos && (

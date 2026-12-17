@@ -38,6 +38,7 @@ Chrome lets an extension call `chrome.sidePanel.open` and `chrome.permissions.re
 
 - `settingsCache` keeps settings in memory so click handlers can decide synchronously whether to open the panel. The handler calls `openPanel` **before** awaiting the pipeline.
 - `openPanel` writes a `PanelIntent` to session storage and also broadcasts an event. A panel that is already open reacts to the event; one that is still loading reads the intent on start. Both paths exist on purpose.
+- **Push \<Site\> session** in `DownloadView` requests optional `cookies` + site `originPatterns` permissions synchronously inside the click handler before sending `session:push` to the service worker.
 
 Messages from a content script click carry the gesture into the worker, which is why the in-page buttons can open the panel.
 
@@ -80,7 +81,29 @@ Two mechanisms, and the first should be preferred:
 
 - Settings come from `useSettings` and update live through `storage.onChanged`.
 - Jobs come from `useJobs`: a SignalR connection to `/hubs/jobs` (the same hub the Cove UI uses) with polling as a fallback, and a slow poll as a safety net while live.
-- Reads (status, match, jobs) go straight to Cove from the panel. Writes (send, pool) go through the worker so the pipeline's protections apply.
+- Reads (status, match, jobs) go straight to Cove from the panel. Writes (send, pool, `session:push`) go through the worker so the pipeline's protections and scoped cookie filtering apply.
+
+## Scoped session push
+
+`src/shared/session-profiles.ts` and `src/background/session-export.ts` implement least-privilege session sharing for sites guarded by login or Cloudflare/anti-bot barriers (`boyfriend.tv`, `thisvid.com`, `x.com`, `justthegays.tv`, `justthegays.com`, `gay0day.com`, `gayfappy.com`, `gayporntube.com`):
+
+```mermaid
+sequenceDiagram
+  participant User
+  participant Panel as DownloadView (Panel)
+  participant SW as Service Worker (session-export.ts)
+  participant Cove as Cove BatchDownloader (/sessions)
+
+  User->>Panel: Click "Push Site session"
+  Panel->>Panel: chrome.permissions.request(cookies + site originPatterns)
+  Panel->>SW: request("session:push", { tabUrl })
+  SW->>SW: matchSessionSiteProfile (HTTPS, non-IP, non-Cove host)
+  SW->>SW: chrome.cookies.getAll filtered by allowlist + tracker denylist
+  SW->>Cove: POST /api/ext/batch-downloader/sessions (cookies + User-Agent)
+  Cove-->>Panel: 200 OK (cookieCount, siteKey)
+```
+
+Cookies are never persisted in `chrome.storage`; they live only in transit to `BatchSessionVaultService` on the user's configured Cove server.
 
 ## Build
 

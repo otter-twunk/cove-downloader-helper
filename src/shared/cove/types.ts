@@ -104,6 +104,35 @@ export interface DownloaderBatchStartResponse {
   issues?: DownloaderBatchIssue[];
 }
 
+export interface SessionCookiePayload {
+  name: string;
+  value: string;
+  domain: string;
+  path: string;
+  secure: boolean;
+  httpOnly: boolean;
+  expiresAt: number | null;
+}
+
+export interface SessionPushRequest {
+  siteKey: string;
+  userAgent?: string;
+  cookies: SessionCookiePayload[];
+}
+
+export interface RedactedSiteSession {
+  siteKey: string;
+  cookieNames: string[];
+  cookieCount: number;
+  userAgent?: string | null;
+  capturedAt: string;
+  expiresAt?: string | null;
+  isExpired: boolean;
+  barrierState: string;
+  barrierMessage?: string | null;
+  barrierRetryAt?: string | null;
+}
+
 export function isActiveJob(job: Pick<JobInfo, "status">): boolean {
   return job.status === "pending" || job.status === "running";
 }

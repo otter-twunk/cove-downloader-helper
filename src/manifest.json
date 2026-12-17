@@ -6,6 +6,7 @@
   "homepage_url": "https://github.com/binarygeek119/cove-downloader-helper",
   "minimum_chrome_version": "116",
   "permissions": ["contextMenus", "storage", "tabs", "scripting", "activeTab", "sidePanel", "downloads", "alarms"],
+  "optional_permissions": ["cookies"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
   "background": {
     "service_worker": "background.js",

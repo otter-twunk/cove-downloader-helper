@@ -147,6 +147,14 @@ const responses: { [K in keyof MessageMap]: (payload: MessageMap[K]["request"]) 
     ],
   }),
   "panel:open": () => ({ opened: true }),
+  "session:push": () => ({
+    siteKey: "x.com",
+    cookieNames: ["auth_token", "ct0"],
+    cookieCount: 2,
+    capturedAt: new Date().toISOString(),
+    isExpired: false,
+    barrierState: "READY",
+  }),
 };
 
 const chromeShim = {

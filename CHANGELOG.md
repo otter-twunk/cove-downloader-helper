@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- Optional **Push \<Site\> session** action in the Download panel (`optional_permissions: ["cookies"]`) for 8 supported HTTPS sites (`boyfriend.tv`, `thisvid.com`, `x.com`, `justthegays.tv`, `justthegays.com`, `gay0day.com`, `gayfappy.com`, `gayporntube.com`), sending only allowlisted functional/consent cookies and browser `User-Agent` to Cove's `BatchDownloader` session vault on explicit click.
+
 ## 2.0.0
 
 A ground-up rewrite in TypeScript, React, Tailwind, and Vite, with the same tooling as the Cove UI.

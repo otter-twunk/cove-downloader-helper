@@ -10,6 +10,7 @@ import { layoutTargetsFor } from "./layouts";
 import { ensureContextMenus, MENU } from "./menus";
 import { collectPageVideos } from "./page-videos";
 import { enablePanel, openPanel } from "./panel";
+import { collectScopedSiteSession } from "./session-export";
 import { createPipeline, POOLABLE_SOURCES, QUICK_SOURCES, type SendInput } from "./pipeline";
 import { addToPool, clearPool, describeTab, exportPoolAsText, getPool, removeFromPool } from "./pool";
 import { settingsCache } from "./settings-cache";
@@ -171,6 +172,11 @@ serveRequests({
   "panel:open": async ({ tab, windowId }, sender) => {
     openPanel(windowId ?? sender.tab?.windowId, { tab: (tab ?? "queue") as PanelTab });
     return { opened: true };
+  },
+  "session:push": async ({ url }) => {
+    const settings = await settingsCache.get();
+    const payload = await collectScopedSiteSession(url, settings.coveUrl);
+    return await clientFor(settings).pushSession(payload);
   },
 });
 
